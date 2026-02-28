@@ -1,0 +1,26 @@
+[
+  {
+    "date": "2026-02-23",
+    "meals": [
+      "Masala dosa",
+      "Chicken curry with rice",
+      "Yogurt"
+    ]
+  },
+  {
+    "date": "2026-02-24",
+    "meals": [
+      "Avocado toast",
+      "Paneer butter masala with rice",
+      "Smoothie"
+    ]
+  },
+  {
+    "date": "2026-02-25",
+    "meals": [
+      "Scrambled eggs with paratha",
+      "Grilled chicken with rice",
+      "Corn chaat"
+    ]
+  }
+]

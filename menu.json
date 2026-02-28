@@ -1,0 +1,41 @@
+{
+  "Breakfast": [
+    "Scrambled eggs",
+    "Boiled eggs",
+    "Toast with butter",
+    "Oatmeal",
+    "Poha",
+    "Idli & Sambar",
+    "Upma",
+    "Fruit bowl",
+    "Paratha",
+    "Dosa",
+    "Avocado toast",
+    "Pancakes"
+  ],
+  "Dinner": [
+    "Dal & rice",
+    "Rajma & rice",
+    "Grilled chicken",
+    "Chicken curry",
+    "Fish curry",
+    "Pasta",
+    "Sabzi & roti",
+    "Paneer butter masala",
+    "Biryani",
+    "Soup & bread",
+    "Stir-fried vegetables",
+    "Khichdi"
+  ],
+  "Snacks": [
+    "Fruit salad",
+    "Yogurt",
+    "Nuts & seeds",
+    "Smoothie",
+    "Sandwich",
+    "Sprouts",
+    "Corn chaat",
+    "Banana",
+    "Apple slices with peanut butter"
+  ]
+}

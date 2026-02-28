@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>🍽️ Food Assistant</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --green: #25D366;
+      --green-dark: #128C7E;
+      --green-light: #DCF8C6;
+      --bg: #ECE5DD;
+      --header-bg: #075E54;
+      --white: #fff;
+      --gray: #f0f0f0;
+      --text: #111;
+      --meta: #999;
+    }
+
+    html, body {
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    /* ── Layout ── */
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh; /* dynamic viewport height for mobile */
+      max-width: 680px;
+      margin: 0 auto;
+      background: var(--bg);
+      box-shadow: 0 0 40px rgba(0,0,0,0.15);
+    }
+
+    /* ── Header ── */
+    .header {
+      background: var(--header-bg);
+      color: white;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+    }
+
+    .header-avatar {
+      width: 42px; height: 42px;
+      background: var(--green);
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .header-info h1 {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .header-info p {
+      font-size: 12px;
+      opacity: 0.8;
+      margin-top: 1px;
+    }
+
+    /* ── Messages ── */
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 12px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .msg-row {
+      display: flex;
+      flex-direction: column;
+      max-width: 80%;
+      animation: fadeIn 0.2s ease;
+    }
+
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+    .msg-row.user {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+
+    .msg-row.ai {
+      align-self: flex-start;
+      align-items: flex-start;
+    }
+
+    .bubble {
+      padding: 8px 12px;
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.5;
+      position: relative;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .msg-row.user .bubble {
+      background: var(--green-light);
+      border-bottom-right-radius: 4px;
+    }
+
+    .msg-row.ai .bubble {
+      background: var(--white);
+      border-bottom-left-radius: 4px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+    }
+
+    .msg-time {
+      font-size: 10px;
+      color: var(--meta);
+      margin: 2px 4px 6px;
+    }
+
+    /* Copy button on AI messages */
+    .copy-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 4px;
+      padding: 4px 10px;
+      background: none;
+      border: 1px solid #ddd;
+      border-radius: 12px;
+      font-size: 11px;
+      color: #666;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+
+    .copy-btn:active { background: #f0f0f0; }
+    .copy-btn.copied { border-color: var(--green); color: var(--green); }
+
+    /* Typing indicator */
+    .typing-row {
+      align-self: flex-start;
+      display: none;
+    }
+
+    .typing-row.visible { display: flex; }
+
+    .typing-bubble {
+      background: var(--white);
+      border-radius: 12px;
+      border-bottom-left-radius: 4px;
+      padding: 10px 14px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.1);
+      display: flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .dot {
+      width: 7px; height: 7px;
+      background: #aaa;
+      border-radius: 50%;
+      animation: bounce 1.2s infinite;
+    }
+
+    .dot:nth-child(2) { animation-delay: 0.2s; }
+    .dot:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes bounce {
+      0%, 60%, 100% { transform: translateY(0); }
+      30% { transform: translateY(-5px); }
+    }
+
+    /* ── Input bar ── */
+    .input-bar {
+      background: #f0f0f0;
+      padding: 8px 10px;
+      padding-bottom: max(8px, env(safe-area-inset-bottom));
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .mic-btn {
+      width: 42px; height: 42px;
+      background: var(--white);
+      border: none;
+      border-radius: 50%;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.15s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.15);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .mic-btn.listening {
+      background: #ff4444;
+      animation: micPulse 1s ease-in-out infinite;
+    }
+
+    @keyframes micPulse {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(255,68,68,0.4); }
+      50% { box-shadow: 0 0 0 8px rgba(255,68,68,0); }
+    }
+
+    .input-wrap {
+      flex: 1;
+      background: var(--white);
+      border-radius: 22px;
+      display: flex;
+      align-items: flex-end;
+      padding: 8px 14px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+      min-height: 42px;
+    }
+
+    #msg-input {
+      flex: 1;
+      border: none;
+      outline: none;
+      font-size: 15px;
+      resize: none;
+      max-height: 120px;
+      background: transparent;
+      font-family: inherit;
+      line-height: 1.4;
+    }
+
+    #msg-input::placeholder { color: #aaa; }
+
+    .send-btn {
+      width: 42px; height: 42px;
+      background: var(--green);
+      border: none;
+      border-radius: 50%;
+      font-size: 18px;
+      color: white;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.15s;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .send-btn:active { transform: scale(0.92); }
+    .send-btn:disabled { background: #ccc; cursor: not-allowed; transform: none; }
+
+    /* Date divider */
+    .date-divider {
+      text-align: center;
+      font-size: 11px;
+      color: var(--meta);
+      background: rgba(0,0,0,0.06);
+      border-radius: 10px;
+      padding: 3px 10px;
+      align-self: center;
+      margin: 6px 0;
+    }
+
+    /* Scroll anchor */
+    #scroll-anchor { height: 1px; }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="header-avatar">🍽️</div>
+    <div class="header-info">
+      <h1>Food Assistant</h1>
+      <p id="header-date">Loading...</p>
+    </div>
+  </div>
+
+  <!-- Messages -->
+  <div class="messages" id="messages">
+    <div class="date-divider" id="today-label">Today</div>
+    <div class="typing-row" id="typing-row">
+      <div class="typing-bubble">
+        <div class="dot"></div>
+        <div class="dot"></div>
+        <div class="dot"></div>
+      </div>
+    </div>
+    <div id="scroll-anchor"></div>
+  </div>
+
+  <!-- Input bar -->
+  <div class="input-bar">
+    <button class="mic-btn" id="mic-btn" title="Voice input">🎤</button>
+    <div class="input-wrap">
+      <textarea id="msg-input" placeholder="Ask me what to eat today..." rows="1"></textarea>
+    </div>
+    <button class="send-btn" id="send-btn" title="Send">➤</button>
+  </div>
+
+</div>
+
+<script>
+  // ── State ────────────────────────────────────────────────────────────────
+  let conversationHistory = []; // { role: 'user'|'assistant', content: string }
+  let isWaiting = false;
+
+  // ── Date header ──────────────────────────────────────────────────────────
+  const now = new Date();
+  document.getElementById('header-date').textContent =
+    now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  document.getElementById('today-label').textContent =
+    now.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+
+  // ── Scroll to bottom ─────────────────────────────────────────────────────
+  function scrollToBottom() {
+    document.getElementById('scroll-anchor').scrollIntoView({ behavior: 'smooth' });
+  }
+
+  // ── Format time ──────────────────────────────────────────────────────────
+  function timeNow() {
+    return new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  }
+
+  // ── Add a message bubble ─────────────────────────────────────────────────
+  function addMessage(role, text) {
+    const anchor = document.getElementById('scroll-anchor');
+    const messagesEl = document.getElementById('messages');
+
+    const row = document.createElement('div');
+    row.className = `msg-row ${role}`;
+
+    const bubble = document.createElement('div');
+    bubble.className = 'bubble';
+    bubble.textContent = text;
+
+    const time = document.createElement('div');
+    time.className = 'msg-time';
+    time.textContent = timeNow();
+
+    row.appendChild(bubble);
+    row.appendChild(time);
+
+    // Add Copy button on AI messages
+    if (role === 'ai') {
+      const copyBtn = document.createElement('button');
+      copyBtn.className = 'copy-btn';
+      copyBtn.innerHTML = '📋 Copy';
+      copyBtn.onclick = () => {
+        navigator.clipboard.writeText(text).then(() => {
+          copyBtn.innerHTML = '✅ Copied!';
+          copyBtn.classList.add('copied');
+          setTimeout(() => {
+            copyBtn.innerHTML = '📋 Copy';
+            copyBtn.classList.remove('copied');
+          }, 2000);
+        });
+      };
+      row.appendChild(copyBtn);
+    }
+
+    messagesEl.insertBefore(row, anchor);
+    scrollToBottom();
+    return row;
+  }
+
+  // ── Show / hide typing indicator ─────────────────────────────────────────
+  function setTyping(show) {
+    const typingRow = document.getElementById('typing-row');
+    // Move typing row just before anchor
+    const anchor = document.getElementById('scroll-anchor');
+    document.getElementById('messages').insertBefore(typingRow, anchor);
+    typingRow.className = show ? 'typing-row visible' : 'typing-row';
+    if (show) scrollToBottom();
+  }
+
+  // ── Send message to /chat ────────────────────────────────────────────────
+  async function sendMessage(userText) {
+    if (!userText.trim() || isWaiting) return;
+
+    isWaiting = true;
+    document.getElementById('send-btn').disabled = true;
+    document.getElementById('msg-input').value = '';
+    autoResize();
+
+    addMessage('user', userText.trim());
+    setTyping(true);
+
+    try {
+      const res = await fetch('/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: conversationHistory,
+          userMessage: userText.trim()
+        })
+      });
+
+      const data = await res.json();
+      setTyping(false);
+
+      const reply = data.success ? data.reply : (data.error || 'Something went wrong. Please try again.');
+      addMessage('ai', reply);
+
+      // Update conversation history
+      conversationHistory.push({ role: 'user', content: userText.trim() });
+      conversationHistory.push({ role: 'assistant', content: reply });
+
+      // Keep history at max 20 messages (10 exchanges) to avoid token overflow
+      if (conversationHistory.length > 20) {
+        conversationHistory = conversationHistory.slice(-20);
+      }
+
+    } catch (err) {
+      setTyping(false);
+      addMessage('ai', '⚠️ Could not reach the server. Please check your connection.');
+    }
+
+    isWaiting = false;
+    document.getElementById('send-btn').disabled = false;
+    document.getElementById('msg-input').focus();
+  }
+
+  // ── Auto-resize textarea ─────────────────────────────────────────────────
+  function autoResize() {
+    const el = document.getElementById('msg-input');
+    el.style.height = 'auto';
+    el.style.height = Math.min(el.scrollHeight, 120) + 'px';
+  }
+
+  // ── Input events ─────────────────────────────────────────────────────────
+  document.getElementById('msg-input').addEventListener('input', autoResize);
+
+  document.getElementById('msg-input').addEventListener('keydown', (e) => {
+    // Send on Enter (not Shift+Enter)
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      sendMessage(document.getElementById('msg-input').value);
+    }
+  });
+
+  document.getElementById('send-btn').addEventListener('click', () => {
+    sendMessage(document.getElementById('msg-input').value);
+  });
+
+  // ── Voice input (Web Speech API) ─────────────────────────────────────────
+  const micBtn = document.getElementById('mic-btn');
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition = null;
+  let isListening = false;
+
+  if (SpeechRecognition) {
+    recognition = new SpeechRecognition();
+    recognition.continuous = false;
+    recognition.interimResults = true;
+    recognition.lang = 'en-US';
+
+    recognition.onstart = () => {
+      isListening = true;
+      micBtn.classList.add('listening');
+      micBtn.textContent = '🔴';
+    };
+
+    recognition.onresult = (event) => {
+      const transcript = Array.from(event.results)
+        .map(r => r[0].transcript)
+        .join('');
+      document.getElementById('msg-input').value = transcript;
+      autoResize();
+    };
+
+    recognition.onend = () => {
+      isListening = false;
+      micBtn.classList.remove('listening');
+      micBtn.textContent = '🎤';
+      // Auto-send if there's content
+      const val = document.getElementById('msg-input').value.trim();
+      if (val) sendMessage(val);
+    };
+
+    recognition.onerror = (e) => {
+      isListening = false;
+      micBtn.classList.remove('listening');
+      micBtn.textContent = '🎤';
+      if (e.error !== 'no-speech' && e.error !== 'aborted') {
+        addMessage('ai', '🎤 Voice error: ' + e.error + '. Try typing instead.');
+      }
+    };
+
+    micBtn.addEventListener('click', () => {
+      if (isListening) {
+        recognition.stop();
+      } else {
+        recognition.start();
+      }
+    });
+  } else {
+    // Browser doesn't support speech recognition
+    micBtn.title = 'Voice not supported in this browser (use Chrome)';
+    micBtn.style.opacity = '0.4';
+    micBtn.style.cursor = 'not-allowed';
+    micBtn.addEventListener('click', () => {
+      addMessage('ai', '🎤 Voice input requires Chrome or Safari. Please type your message instead.');
+    });
+  }
+
+  // ── Auto-greeting on load ────────────────────────────────────────────────
+  async function loadGreeting() {
+    setTyping(true);
+    try {
+      const greeting = `Here's today's meal plan.`;
+
+      // Get AI suggestion immediately
+      const res = await fetch('/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          messages: [],
+          userMessage: "Suggest today's meal plan."
+        })
+      });
+
+      const data = await res.json();
+      setTyping(false);
+
+      const reply = data.success ? data.reply : greeting;
+      addMessage('ai', reply);
+      conversationHistory.push(
+        { role: 'user', content: "Good morning! Please suggest today's meal plan for me." },
+        { role: 'assistant', content: reply }
+      );
+    } catch {
+      setTyping(false);
+      addMessage('ai', `Ask me what to eat today and I'll give you a plan you can copy straight to your cook.`);
+    }
+  }
+
+  function getTimeOfDay() {
+    const h = new Date().getHours();
+    if (h < 12) return 'morning';
+    if (h < 17) return 'afternoon';
+    return 'evening';
+  }
+
+  // ── Start ────────────────────────────────────────────────────────────────
+  loadGreeting();
+  document.getElementById('msg-input').focus();
+</script>
+</body>
+</html>

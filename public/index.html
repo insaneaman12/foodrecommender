@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <title>Daily Food Agent</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: #f5f5f0;
+      color: #1a1a1a;
+      min-height: 100vh;
+      padding-bottom: 100px;
+    }
+
+    header {
+      background: #fff;
+      padding: 20px 16px 16px;
+      border-bottom: 1px solid #e8e8e8;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    header h1 {
+      font-size: 20px;
+      font-weight: 700;
+      color: #1a1a1a;
+    }
+
+    header p {
+      font-size: 13px;
+      color: #888;
+      margin-top: 2px;
+    }
+
+    .ai-bar {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+    }
+
+    .ai-bar.loading { opacity: 0.85; }
+    .ai-bar.done { background: linear-gradient(135deg, #11998e 0%, #38ef7d 100%); color: #1a1a1a; }
+    .ai-bar.error { background: #ff6b6b; }
+
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.4);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .section {
+      padding: 20px 16px 8px;
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: #888;
+      margin-bottom: 12px;
+    }
+
+    .meal-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .meal-card {
+      background: #fff;
+      border: 2px solid #e8e8e8;
+      border-radius: 14px;
+      padding: 14px 12px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .meal-card:active { transform: scale(0.96); }
+
+    .meal-card.selected {
+      border-color: #25D366;
+      background: #f0fdf4;
+    }
+
+    .meal-card.ai-suggested {
+      border-color: #667eea;
+      background: #f5f3ff;
+    }
+
+    .meal-card.ai-suggested.selected {
+      border-color: #25D366;
+      background: #f0fdf4;
+    }
+
+    .check-icon {
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      border: 2px solid #d1d5db;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.15s;
+      font-size: 12px;
+    }
+
+    .meal-card.selected .check-icon {
+      background: #25D366;
+      border-color: #25D366;
+      color: white;
+    }
+
+    .meal-card.selected .check-icon::after { content: '✓'; }
+
+    .meal-name {
+      font-size: 14px;
+      font-weight: 500;
+      line-height: 1.3;
+      flex: 1;
+    }
+
+    .ai-badge {
+      font-size: 9px;
+      background: #667eea;
+      color: white;
+      border-radius: 4px;
+      padding: 2px 5px;
+      font-weight: 600;
+      letter-spacing: 0.3px;
+    }
+
+    .meal-card.selected .ai-badge {
+      background: #25D366;
+    }
+
+    /* Bottom send bar */
+    .send-bar {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: #fff;
+      border-top: 1px solid #e8e8e8;
+      padding: 12px 16px;
+      padding-bottom: max(12px, env(safe-area-inset-bottom));
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .selection-summary {
+      font-size: 12px;
+      color: #666;
+      text-align: center;
+    }
+
+    .selection-summary strong { color: #1a1a1a; }
+
+    .send-btn {
+      width: 100%;
+      background: #25D366;
+      color: white;
+      border: none;
+      border-radius: 14px;
+      padding: 16px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: all 0.15s;
+    }
+
+    .send-btn:active { transform: scale(0.98); opacity: 0.9; }
+    .send-btn:disabled { background: #b0b0b0; cursor: not-allowed; transform: none; }
+
+    .send-btn.sending { background: #128C7E; }
+    .send-btn.sent { background: #075E54; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      top: 80px; left: 50%; transform: translateX(-50%);
+      background: #1a1a1a;
+      color: white;
+      padding: 12px 20px;
+      border-radius: 24px;
+      font-size: 14px;
+      font-weight: 500;
+      opacity: 0;
+      transition: opacity 0.3s;
+      pointer-events: none;
+      white-space: nowrap;
+      z-index: 100;
+    }
+
+    .toast.visible { opacity: 1; }
+    .toast.success { background: #25D366; }
+    .toast.error { background: #ef4444; }
+
+    .loading-state {
+      padding: 40px 16px;
+      text-align: center;
+      color: #888;
+      font-size: 14px;
+    }
+
+    .divider { height: 1px; background: #e8e8e8; margin: 8px 16px 0; }
+
+    /* ── Auto-Debugger banner ── */
+    .debug-bar {
+      display: none;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 16px;
+      font-size: 12px;
+      font-weight: 600;
+      color: white;
+      background: #f59e0b;
+      animation: debugPulse 1.4s ease-in-out infinite;
+    }
+    .debug-bar.fixed   { background: #22c55e; animation: none; }
+    .debug-bar.failed  { background: #ef4444; animation: none; }
+    .debug-bar.visible { display: flex; }
+
+    @keyframes debugPulse {
+      0%, 100% { opacity: 1; }
+      50%       { opacity: 0.65; }
+    }
+
+    .debug-spinner {
+      width: 14px; height: 14px;
+      border: 2px solid rgba(255,255,255,0.4);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      flex-shrink: 0;
+    }
+    .debug-bar.fixed .debug-spinner,
+    .debug-bar.failed .debug-spinner { display: none; }
+  </style>
+</head>
+<body>
+
+<header>
+  <h1>🍽️ Daily Food</h1>
+  <p id="date-label"></p>
+</header>
+
+<div id="ai-bar" class="ai-bar loading">
+  <div class="spinner" id="ai-spinner"></div>
+  <span id="ai-status">AI is picking your meals...</span>
+</div>
+
+<!-- Auto-Debugger status banner (hidden until an error triggers it) -->
+<div id="debug-bar" class="debug-bar">
+  <div class="debug-spinner"></div>
+  <span id="debug-status">🔧 Auto-fixer is working on a bug...</span>
+</div>
+
+<div id="menu-container">
+  <div class="loading-state">Loading menu...</div>
+</div>
+
+<div class="send-bar">
+  <div class="selection-summary" id="summary">Select your meals for today</div>
+  <button class="send-btn" id="send-btn" disabled onclick="sendTocook()">
+    <span>📲</span> Send to Cook via WhatsApp
+  </button>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  // State
+  let menu = {};
+  let aiSuggestion = {};
+  let selected = {}; // { "Breakfast": Set of meal names, ... }
+
+  // Set today's date
+  const today = new Date();
+  document.getElementById('date-label').textContent =
+    today.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+
+  function setAIBar(state, text) {
+    const bar = document.getElementById('ai-bar');
+    const spinner = document.getElementById('ai-spinner');
+    bar.className = 'ai-bar ' + state;
+    document.getElementById('ai-status').textContent = text;
+    spinner.style.display = state === 'loading' ? 'block' : 'none';
+  }
+
+  function showToast(msg, type = '') {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'toast visible ' + type;
+    setTimeout(() => { t.className = 'toast'; }, 3000);
+  }
+
+  function updateSummary() {
+    const allSelected = Object.values(selected).flatMap(s => [...s]);
+    const btn = document.getElementById('send-btn');
+    const summary = document.getElementById('summary');
+
+    if (allSelected.length === 0) {
+      summary.textContent = 'Select your meals for today';
+      btn.disabled = true;
+    } else {
+      summary.innerHTML = `<strong>${allSelected.length} meal${allSelected.length > 1 ? 's' : ''}</strong> selected`;
+      btn.disabled = false;
+    }
+  }
+
+  function toggleMeal(category, mealName, card) {
+    if (!selected[category]) selected[category] = new Set();
+    if (selected[category].has(mealName)) {
+      selected[category].delete(mealName);
+      card.classList.remove('selected');
+    } else {
+      selected[category].add(mealName);
+      card.classList.add('selected');
+    }
+    updateSummary();
+  }
+
+  function renderMenu() {
+    const container = document.getElementById('menu-container');
+    container.innerHTML = '';
+
+    Object.entries(menu).forEach(([category, meals]) => {
+      const section = document.createElement('div');
+      section.className = 'section';
+
+      const title = document.createElement('div');
+      title.className = 'section-title';
+      title.textContent = getCategoryEmoji(category) + ' ' + category;
+      section.appendChild(title);
+
+      const grid = document.createElement('div');
+      grid.className = 'meal-grid';
+
+      meals.forEach(mealName => {
+        const isAISuggested = aiSuggestion[category] === mealName;
+        const isSelected = selected[category]?.has(mealName);
+
+        const card = document.createElement('div');
+        card.className = 'meal-card' +
+          (isAISuggested ? ' ai-suggested' : '') +
+          (isSelected ? ' selected' : '');
+
+        const check = document.createElement('div');
+        check.className = 'check-icon';
+        if (isSelected) check.textContent = '✓';
+
+        const nameEl = document.createElement('div');
+        nameEl.className = 'meal-name';
+        nameEl.textContent = mealName;
+
+        card.appendChild(check);
+        card.appendChild(nameEl);
+
+        if (isAISuggested) {
+          const badge = document.createElement('span');
+          badge.className = 'ai-badge';
+          badge.textContent = 'AI';
+          nameEl.appendChild(document.createElement('br'));
+          card.appendChild(badge);
+        }
+
+        card.onclick = () => toggleMeal(category, mealName, card);
+        grid.appendChild(card);
+      });
+
+      section.appendChild(grid);
+      container.appendChild(section);
+
+      const divider = document.createElement('div');
+      divider.className = 'divider';
+      container.appendChild(divider);
+    });
+  }
+
+  function getCategoryEmoji(cat) {
+    const map = { Breakfast: '🌅', Lunch: '☀️', Dinner: '🌙', Snacks: '🍎' };
+    return map[cat] || '🍴';
+  }
+
+  async function loadAll() {
+    // Load menu and AI suggestion in parallel
+    try {
+      const [menuRes, suggestRes] = await Promise.all([
+        fetch('/menu').then(r => r.json()),
+        fetch('/suggest').then(r => r.json())
+      ]);
+
+      menu = menuRes;
+
+      if (suggestRes.success) {
+        aiSuggestion = suggestRes.suggestion;
+        // Pre-select AI suggestions
+        Object.entries(aiSuggestion).forEach(([cat, meal]) => {
+          if (!selected[cat]) selected[cat] = new Set();
+          selected[cat].add(meal);
+        });
+        setAIBar('done', '✨ AI picked meals based on your history — adjust as needed');
+      } else {
+        aiSuggestion = {};
+        setAIBar('error', '⚠️ ' + (suggestRes.error || 'AI unavailable — pick manually'));
+      }
+
+      renderMenu();
+      updateSummary();
+    } catch (err) {
+      setAIBar('error', '⚠️ Failed to load. Check that the server is running.');
+      console.error(err);
+    }
+  }
+
+  async function sendTocook() {
+    const allSelected = [];
+    Object.entries(selected).forEach(([category, names]) => {
+      names.forEach(name => allSelected.push({ name, category }));
+    });
+
+    if (allSelected.length === 0) return;
+
+    const btn = document.getElementById('send-btn');
+    btn.disabled = true;
+    btn.className = 'send-btn sending';
+    btn.innerHTML = '<span>⏳</span> Sending...';
+
+    try {
+      const res = await fetch('/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ meals: allSelected })
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        btn.className = 'send-btn sent';
+        btn.innerHTML = '<span>✅</span> Sent to Cook!';
+        showToast('✅ WhatsApp message sent to your cook!', 'success');
+      } else {
+        throw new Error(data.error || 'Unknown error');
+      }
+    } catch (err) {
+      btn.disabled = false;
+      btn.className = 'send-btn';
+      btn.innerHTML = '<span>📲</span> Send to Cook via WhatsApp';
+      showToast('❌ ' + err.message, 'error');
+    }
+  }
+
+  // Init
+  loadAll();
+
+  // ── Auto-Debugger: SSE listener ──────────────────────────────────────────
+  function initDebuggerSSE() {
+    const es = new EventSource('/debug-events');
+
+    es.onmessage = (event) => {
+      let data;
+      try { data = JSON.parse(event.data); } catch { return; }
+
+      const bar = document.getElementById('debug-bar');
+      const status = document.getElementById('debug-status');
+
+      switch (data.type) {
+        case 'debug_start':
+          bar.className = 'debug-bar visible';
+          status.textContent = `🔧 Auto-fixer running (attempt ${data.retryCount})...`;
+          break;
+
+        case 'debug_fixed':
+          bar.className = 'debug-bar visible fixed';
+          status.textContent = `✅ Bug fixed: ${data.explanation} — reloading in 4s...`;
+          // Reload after server has time to restart
+          setTimeout(() => window.location.reload(), 4000);
+          break;
+
+        case 'debug_failed':
+          bar.className = 'debug-bar visible failed';
+          status.textContent = `❌ Auto-fixer couldn't fix: ${data.explanation || data.reason}`;
+          setTimeout(() => { bar.className = 'debug-bar'; }, 10000);
+          break;
+      }
+    };
+
+    es.onerror = () => {
+      // Server likely restarting — close and retry after 3s
+      es.close();
+      setTimeout(initDebuggerSSE, 3000);
+    };
+  }
+
+  initDebuggerSSE();
+
+  // ── Auto-Debugger: capture frontend errors and send to server ────────────
+  function reportError(type, message, stack, url) {
+    // Silently fire-and-forget — never throw from error handlers
+    try {
+      fetch('/report-error', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type, message, stack: stack || '', url: url || '' })
+      }).catch(() => {});
+    } catch {}
+  }
+
+  window.onerror = (message, source, lineno, colno, error) => {
+    reportError('uncaught', String(message), error?.stack, `${source}:${lineno}:${colno}`);
+    return false; // don't suppress default browser error handling
+  };
+
+  window.addEventListener('unhandledrejection', (event) => {
+    const reason = event.reason;
+    reportError(
+      'unhandledrejection',
+      reason?.message || String(reason),
+      reason?.stack,
+      window.location.href
+    );
+  });
+</script>
+</body>
+</html>
