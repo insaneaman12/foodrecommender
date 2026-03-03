@@ -9,6 +9,7 @@ const express = require('express');
 const fs = require('fs');
 const path = require('path');
 const OpenAI = require('openai');
+const Anthropic = require('@anthropic-ai/sdk');
 
 const app = express();
 app.use(express.json());
@@ -19,8 +20,16 @@ const PORT = process.env.PORT || 3000;
 const MENU_PATH = path.join(__dirname, 'menu.json');
 const HISTORY_PATH = path.join(__dirname, 'history.json');
 
-// ── OpenAI ───────────────────────────────────────────────────────────────────
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+// ── AI Providers ─────────────────────────────────────────────────────────────
+// Claude (Anthropic) — primary
+const anthropic = process.env.ANTHROPIC_API_KEY
+  ? new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY })
+  : null;
+
+// OpenAI — fallback if Claude key not set
+const openai = process.env.OPENAI_API_KEY
+  ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
+  : null;
 
 // ── WhatsApp (optional — only if ENABLE_WHATSAPP=true in .env) ───────────────
 let whatsappReady = false;
@@ -117,6 +126,11 @@ app.get('/', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'chat.html'));
 });
 
+// Expose cook's phone to frontend (for wa.me link)
+app.get('/config', (req, res) => {
+  res.json({ cookPhone: process.env.COOK_PHONE || '' });
+});
+
 // Keep old UI accessible at /classic
 app.get('/classic', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
@@ -137,19 +151,36 @@ app.post('/chat', async (req, res) => {
 
   try {
     const systemPrompt = buildSystemPrompt();
+    let reply;
 
-    const completion = await openai.chat.completions.create({
-      model: 'gpt-4o-mini',
-      messages: [
-        { role: 'system', content: systemPrompt },
-        ...messages,
-        { role: 'user', content: userMessage }
-      ],
-      temperature: 0.7,
-      max_tokens: 300
-    });
-
-    const reply = completion.choices[0].message.content.trim();
+    if (anthropic) {
+      // ── Claude (Anthropic) ──────────────────────────────────────────────
+      const response = await anthropic.messages.create({
+        model: 'claude-opus-4-6',
+        max_tokens: 300,
+        system: systemPrompt,
+        messages: [
+          ...messages,
+          { role: 'user', content: userMessage }
+        ]
+      });
+      reply = response.content[0].text.trim();
+    } else if (openai) {
+      // ── OpenAI (fallback) ───────────────────────────────────────────────
+      const completion = await openai.chat.completions.create({
+        model: 'gpt-4o-mini',
+        messages: [
+          { role: 'system', content: systemPrompt },
+          ...messages,
+          { role: 'user', content: userMessage }
+        ],
+        temperature: 0.7,
+        max_tokens: 300
+      });
+      reply = completion.choices[0].message.content.trim();
+    } else {
+      return res.status(500).json({ success: false, error: 'No AI provider configured. Add ANTHROPIC_API_KEY or OPENAI_API_KEY to .env' });
+    }
 
     // Auto-save to history if the reply contains a full meal plan
     const hasPlan = reply.includes('🌅') && reply.includes('🌙') && reply.includes('🍎');

@@ -127,11 +127,17 @@
     }
 
     /* Copy button on AI messages */
-    .copy-btn {
+    .msg-actions {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+      flex-wrap: wrap;
+    }
+
+    .copy-btn, .wa-btn {
       display: inline-flex;
       align-items: center;
       gap: 5px;
-      margin-top: 4px;
       padding: 4px 10px;
       background: none;
       border: 1px solid #ddd;
@@ -140,10 +146,18 @@
       color: #666;
       cursor: pointer;
       transition: all 0.15s;
+      text-decoration: none;
     }
 
     .copy-btn:active { background: #f0f0f0; }
     .copy-btn.copied { border-color: var(--green); color: var(--green); }
+
+    .wa-btn {
+      border-color: #25D366;
+      color: #25D366;
+      font-weight: 600;
+    }
+    .wa-btn:active { background: #f0fdf4; }
 
     /* Typing indicator */
     .typing-row {
@@ -311,8 +325,9 @@
 
 <script>
   // ── State ────────────────────────────────────────────────────────────────
-  let conversationHistory = []; // { role: 'user'|'assistant', content: string }
+  let conversationHistory = [];
   let isWaiting = false;
+  let cookPhone = '';
 
   // ── Date header ──────────────────────────────────────────────────────────
   const now = new Date();
@@ -350,8 +365,12 @@
     row.appendChild(bubble);
     row.appendChild(time);
 
-    // Add Copy button on AI messages
+    // Add action buttons on AI messages
     if (role === 'ai') {
+      const actions = document.createElement('div');
+      actions.className = 'msg-actions';
+
+      // Copy button (always shown)
       const copyBtn = document.createElement('button');
       copyBtn.className = 'copy-btn';
       copyBtn.innerHTML = '📋 Copy';
@@ -365,7 +384,21 @@
           }, 2000);
         });
       };
-      row.appendChild(copyBtn);
+      actions.appendChild(copyBtn);
+
+      // WhatsApp button — only on meal plan messages
+      if (text.includes("Today's meals:") && cookPhone) {
+        const waBtn = document.createElement('a');
+        waBtn.className = 'wa-btn';
+        waBtn.innerHTML = '📲 Send to Cook';
+        waBtn.target = '_blank';
+        waBtn.rel = 'noopener noreferrer';
+        const phone = cookPhone.replace(/\D/g, '');
+        waBtn.href = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
+        actions.appendChild(waBtn);
+      }
+
+      row.appendChild(actions);
     }
 
     messagesEl.insertBefore(row, anchor);
@@ -552,6 +585,7 @@
   }
 
   // ── Start ────────────────────────────────────────────────────────────────
+  fetch('/config').then(r => r.json()).then(d => { cookPhone = d.cookPhone || ''; }).catch(() => {});
   loadGreeting();
   document.getElementById('msg-input').focus();
 </script>
